@@ -34,11 +34,7 @@ for (v in quant_vars) {
 }
 par(mfrow = c(1, 1))
 
-# Pairwise scatterplot matrix and correlation matrix among quantitative variables
-pairs(prostate[, quant_vars],
-      main = "Scatterplot Matrix of Quantitative Variables",
-      pch = 19, col = rgb(0, 0, 1, 0.5))
-
+# Correlation matrix among quantitative variables
 round(cor(prostate[, quant_vars]), 3)
 
 # Boxplot of PSA  with qualitative predictor 'vesinv'
