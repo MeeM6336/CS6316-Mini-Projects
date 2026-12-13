@@ -1,4 +1,4 @@
-prostate <- read.csv("prostate_cancer.csv")
+prostate <- read.csv("prostate_cancer-3.csv")
 
 # Inspect dataset
 dim(prostate)
@@ -14,7 +14,7 @@ table(prostate$vesinv)
 quant_vars <- c("psa", "cancervol", "weight", "age", "benpros", "capspen", "gleason")
 
 # Histograms of response and quantitative predictors
-par(mfrow = c(2, 4))
+par(mfrow = c(2, 2), mar = c(2, 2, 2, 1))
 for (v in quant_vars) {
   hist(prostate[[v]],
        main = paste("Histogram of", v),
@@ -25,7 +25,7 @@ for (v in quant_vars) {
 par(mfrow = c(1, 1))
 
 # Boxplots of quantitative variables 
-par(mfrow = c(2, 4))
+par(mfrow = c(2, 4), mar = c(2, 2, 2, 1))
 for (v in quant_vars) {
   boxplot(prostate[[v]],
           main = paste("Boxplot of", v),
@@ -121,3 +121,69 @@ par(mfrow = c(1, 2))
 plot(fit_final, which = 1:2) 
 par(mfrow = c(1, 1))
 # Residuals vs. Fitted and normal Q-Q plots support linear model assumptions
+
+# ---------------------------------------------------------
+# Model Evaluation
+# ---------------------------------------------------------
+
+# Install once in the Console if needed: install.packages("lmtest")
+library(lmtest)
+
+# Model performance
+print(summary(fit_final))
+
+# Diagnostic plots
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot(fit_final)
+par(mfrow = c(1, 1))
+
+# Normality test
+print(shapiro.test(residuals(fit_final)))
+
+# Constant variance test
+print(bptest(fit_final))
+
+# Linearity / model specification test
+print(resettest(fit_final, power = 2, type = "fitted"))
+
+# Independence is assumed for distinct patients; it cannot be verified
+# from the available study information alone.
+# RESET indicates possible nonlinearity in the retained model.
+
+# Influential observations
+cook <- cooks.distance(fit_final)
+print(max(cook))
+print(which.max(cook))
+print(which(cook > 4 / nobs(fit_final)))
+
+# ---------------------------------------------------------
+# PSA Prediction
+# ---------------------------------------------------------
+
+# Sample means of all quantitative predictors
+predictor_means <- colMeans(prostate[, c("cancervol", "weight", "age",
+                                       "benpros", "capspen", "gleason")])
+print(predictor_means)
+
+# Most frequent category of vesinv
+print(table(prostate$vesinv))
+vesinv_mode <- names(which.max(table(prostate$vesinv)))
+
+# New patient using predictors retained in fit_final
+new_patient <- data.frame(
+  cancervol = mean(prostate$cancervol),
+  benpros = mean(prostate$benpros),
+  vesinv = factor(vesinv_mode, levels = levels(prostate$vesinv)),
+  gleason = mean(prostate$gleason)
+)
+print(new_patient)
+
+# Predict log(PSA) and back-transform to the original PSA scale
+predicted_log_psa <- predict(fit_final, newdata = new_patient)
+predicted_psa <- exp(predicted_log_psa)
+print(predicted_log_psa)
+print(predicted_psa)
+
+# Optional: estimate conditional mean under normal, constant-variance log errors
+predicted_mean_psa <- exp(predicted_log_psa + sigma(fit_final)^2 / 2)
+print(predicted_mean_psa)
